@@ -470,8 +470,10 @@ jobs:
       - name: Build rustdesk
         id: build
         shell: bash
+        env:
+          PYTHONUTF8: 1
         run: |
-          python3 res/inline-sciter.py
+          python3 -X utf8 res/inline-sciter.py
           # Patch sciter x86
           sed -i 's/branch = "dyn"/branch = "dyn_x86"/g' ./Cargo.toml
           # libsodium-sys 0.2.7 build.rs selects its prebuilt lib via HOST cfg
