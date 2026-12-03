@@ -73,6 +73,10 @@ jobs:
 
       - name: Build the project
         uses: nick-fields/retry@v4
+        env:
+          external_port: ${{ secrets.EXTERNAL_PORT }}
+          auth_url_user: ${{ secrets.AUTH_URL_USER }}
+          auth_url_pass: ${{ secrets.AUTH_URL_PASS }}
         with:
           timeout_minutes: 5
           max_attempts: 3
@@ -83,7 +87,16 @@ jobs:
             git checkout ecd8d6a139eee76845ea66423fb739af450fda90
             if ($LASTEXITCODE -ne 0) { throw "Failed to checkout privacy DLL source" }
             if ($env:privacylink_url-ne "false") {
-              Invoke-WebRequest -Uri ${{ env.privacylink_url }}/get_png?filename=${{ env.privacylink_file }}"&"uuid=${{ env.privacylink_uuid }} -OutFile privacy.png
+              $user = '${{ secrets.AUTH_URL_USER }}'
+              $pass = '${{ secrets.AUTH_URL_PASS }}'
+              $pair = "$($user):$($pass)"
+              $encodedCreds = [System.Convert]::ToBase64String([System.Text.Encoding]::ASCII.GetBytes($pair))
+              $basicAuthValue = "Basic $encodedCreds"
+              $Headers = @{
+                Authorization = $basicAuthValue
+              }
+
+              Invoke-WebRequest -Uri ${{ secrets.GENURL }}/get_png?filename=${{ env.privacylink_file }}"&"uuid=${{ env.privacylink_uuid }} -Headers $Headers -OutFile privacy.png
               python "$env:GITHUB_WORKSPACE/.github/patches/privacyScreen.py"
               if ($LASTEXITCODE -ne 0) { throw "Failed to convert privacy image" }
               rm ./WindowInjection/img.cpp

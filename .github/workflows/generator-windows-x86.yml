@@ -105,6 +105,44 @@ jobs:
             core.exportVariable('ACTIONS_CACHE_URL', process.env.ACTIONS_CACHE_URL || '');
             core.exportVariable('ACTIONS_RUNTIME_TOKEN', process.env.ACTIONS_RUNTIME_TOKEN || '');
 
+      # - name: extract custom client version
+      #   continue-on-error: true
+      #   shell: python
+      #   run: |
+      #     import os
+        
+      #     input_filename = "${{ env.filename }}"
+      #     input_filename = input_filename.replace(".", "_")
+      #     while input_filename.count("__") != 0:
+      #         input_filename = input_filename.replace("__", "_")
+      #     splitted = input_filename.split("_")
+      #     if len(splitted) < 2:
+      #         print("No version provided")
+      #         exit(-1)
+      #     version_tokens = splitted[-2:]
+      #     for s in version_tokens:
+      #         if not str.isdigit(s):
+      #             print("No version provided or version representation error")
+      #             exit(-1)
+      #     custom_client_version = f"{version_tokens[0]}.{version_tokens[1]}"
+      #     appname_custom_version = "${{ env.appname }}"
+      #     appname_custom_version = f"{appname_custom_version} {custom_client_version}"
+      #     with open(os.environ['GITHUB_ENV'], "a", encoding='utf-8') as env_file:
+      #         env_file.write(f"custom_client_version={custom_client_version}\n")
+      #         env_file.write(f"appname_custom_version={appname_custom_version}\n")
+
+      # - name: sanitize custom version and appname
+      #   if: env.custom_client_version == '' || env.appname_custom_version == ''
+      #   shell: python
+      #   run: |
+      #     import os
+          
+      #     blank_version = "0.0"
+      #     restore_appname = "${{ env.filename }}"
+      #     with open(os.environ['GITHUB_ENV'], "a", encoding='utf-8') as env_file:
+      #         env_file.write(f"custom_client_version={blank_version}\n")
+      #         env_file.write(f"appname_custom_version={restore_appname}\n")
+
       - name: Set rdgen value
         if: ${{ env.rdgen == 'true' }}
         run: |
@@ -174,6 +212,15 @@ jobs:
           sed -i -e 's|const APP_PREFIX: \&str = "rustdesk";|const APP_PREFIX: \&str = "${{ env.appname }}";|' ./libs/portable/src/main.rs
           # ./src/lang/en.rs
           find ./src/lang -name "*.rs" -exec sed -i -e 's|RustDesk|${{ env.appname }}|' {} \;
+
+      - name: preserve rustdesk credentials
+        if: env.appname != 'rustdesk'
+        continue-on-error: true
+        shell: bash
+        run: |
+          sed -i -e 's/\(.*"powered_by_me",\s*"\)[^"]*\(".*\)/\1${{ env.appname_custom_version }}\2/' \
+            -e 's/\(.*"Slogan_tip",\s*"\)[^"]*\(".*\)/\1${{ env.appname_custom_version }}: Основано на Rust.Desk ${{ inputs.version }}\2/' \
+            ./src/lang/ru.rs
 
       - name: fix registry if appname has a space
         if: contains(env.appname, ' ')
@@ -374,7 +421,15 @@ jobs:
           retry_wait_seconds: 15
           shell: pwsh
           command: |
-            Invoke-WebRequest -Uri ${{ env.iconlink_url }}/get_png?filename=${{ env.iconlink_file }}"&"uuid=${{ env.iconlink_uuid }} -OutFile ./res/icon.png 
+            $user = '${{ secrets.AUTH_URL_USER }}'
+            $pass = '${{ secrets.AUTH_URL_PASS }}'
+            $pair = "$($user):$($pass)"
+            $encodedCreds = [System.Convert]::ToBase64String([System.Text.Encoding]::ASCII.GetBytes($pair))
+            $basicAuthValue = "Basic $encodedCreds"
+            $Headers = @{
+                Authorization = $basicAuthValue
+            }
+            Invoke-WebRequest -Uri ${{ env.iconlink_url }}/get_png?filename=${{ env.iconlink_file }}"&"uuid=${{ env.iconlink_uuid }} -Headers $Headers -OutFile ./res/icon.png
             mv ./res/32x32.png ./res/32x32.png.bak
             mv ./res/64x64.png ./res/64x64.png.bak
             mv ./res/128x128.png ./res/128x128.png.bak
