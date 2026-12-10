@@ -396,6 +396,9 @@ jobs:
             
             git apply custom-auto-update.patch
 
+            (Get-Content "Cargo.toml" -Raw) -replace '(?m)^version\s*=\s*".*?"', "version = `"$env:BPDESK_CUSTOM_VERSION_SEMVER`"" | Set-Content "Cargo.toml" -NoNewline
+            (Get-Content "flutter/pubspec.yaml" -Raw) -replace '(?m)^version:\s*.*', "version: '$env:BPDESK_CUSTOM_VERSION_SEMVER+$env:BPDESK_FLUTTER_INCREMENT'" | Set-Content "flutter/pubspec.yaml" -NoNewline
+
       - name: apply theme colors
         shell: pwsh
         run: |
