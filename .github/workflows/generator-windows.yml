@@ -370,6 +370,32 @@ jobs:
             Invoke-WebRequest -Uri https://raw.githubusercontent.com/bryangerlach/rdgen/refs/heads/master/.github/patches/removeSetupServerTip.diff -OutFile removeSetupServerTip.diff
             git apply removeSetupServerTip.diff
 
+      - name: enable custom auto update
+        uses: nick-fields/retry@v4
+        env:
+          BPDESK_CUSTOM_VERSION_SEMVER: ${{ vars.BPDESK_CUSTOM_VERSION_SEMVER }}
+          BPDESK_FLUTTER_INCREMENT: ${{ vars.BPDESK_FLUTTER_INCREMENT }}
+          BPDESK_INFO_URL: ${{ secrets.BPDESK_INFO_URL }}
+          BPDESK_DOWNLOAD_URL_MSI: ${{ secrets.BPDESK_DOWNLOAD_URL_MSI }}
+          BPDESK_DOWNLOAD_URL_EXE: ${{ secrets.BPDESK_DOWNLOAD_URL_EXE }}
+        with:
+          timeout_minutes: 5
+          max_attempts: 3
+          retry_wait_seconds: 15
+          shell: pwsh
+          command: |
+            Invoke-WebRequest -Uri https://raw.githubusercontent.com/budgetplus-ru/bpdesk-gen/refs/heads/master/.github/patches/custom-auto-update.patch -OutFile custom-auto-update.patch
+
+            $patch = Get-Content -Path "custom-auto-update.patch" -Raw -Encoding UTF8
+            $patch = $patch.Replace("%BPDESK_CUSTOM_VERSION_SEMVER%", $env:BPDESK_CUSTOM_VERSION_SEMVER)
+            $patch = $patch.Replace("%BPDESK_FLUTTER_INCREMENT%", $env:BPDESK_FLUTTER_INCREMENT)
+            $patch = $patch.Replace("%BPDESK_INFO_URL%", $env:BPDESK_INFO_URL)
+            $patch = $patch.Replace("%BPDESK_DOWNLOAD_URL_MSI%", $env:BPDESK_DOWNLOAD_URL_MSI)
+            $patch = $patch.Replace("%BPDESK_DOWNLOAD_URL_EXE%", $env:BPDESK_DOWNLOAD_URL_EXE)
+            Set-Content -Path "custom-auto-update.patch" -Value $patch -NoNewline -Encoding UTF8
+            
+            git apply custom-auto-update.patch
+
       - name: apply theme colors
         shell: pwsh
         run: |
