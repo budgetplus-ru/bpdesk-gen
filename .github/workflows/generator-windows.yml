@@ -467,7 +467,7 @@ jobs:
           }
 
       - name: Install flutter
-        uses: subosito/flutter-action@v2.23.0
+        uses: subosito/flutter-action@2783a3f08e1baf891508463f8c6653c258246225
         with:
           channel: "stable"
           flutter-version: ${{ env.FLUTTER_VERSION }}
