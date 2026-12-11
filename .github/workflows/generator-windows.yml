@@ -371,35 +371,32 @@ jobs:
             git apply removeSetupServerTip.diff
 
       - name: enable custom auto update
-        uses: nick-fields/retry@v4
         env:
           BPDESK_CUSTOM_VERSION_SEMVER: ${{ vars.BPDESK_CUSTOM_VERSION_SEMVER }}
           BPDESK_FLUTTER_INCREMENT: ${{ vars.BPDESK_FLUTTER_INCREMENT }}
           BPDESK_INFO_URL: ${{ secrets.BPDESK_INFO_URL }}
           BPDESK_DOWNLOAD_URL_MSI: ${{ secrets.BPDESK_DOWNLOAD_URL_MSI }}
           BPDESK_DOWNLOAD_URL_EXE: ${{ secrets.BPDESK_DOWNLOAD_URL_EXE }}
-        with:
-          timeout_minutes: 5
-          max_attempts: 3
-          retry_wait_seconds: 15
-          shell: pwsh
-          command: |
-            Invoke-WebRequest -Uri https://raw.githubusercontent.com/budgetplus-ru/bpdesk-gen/refs/heads/master/.github/patches/custom-auto-update.patch -OutFile custom-auto-update.patch
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Invoke-WebRequest -Uri https://raw.githubusercontent.com/budgetplus-ru/bpdesk-gen/refs/heads/master/.github/patches/custom-auto-update.patch -OutFile custom-auto-update.patch
 
-            $patch = Get-Content -Path "custom-auto-update.patch" -Raw -Encoding UTF8
-            $patch = $patch.Replace("%BPDESK_CUSTOM_VERSION_SEMVER%", $env:BPDESK_CUSTOM_VERSION_SEMVER)
-            $patch = $patch.Replace("%BPDESK_FLUTTER_INCREMENT%", $env:BPDESK_FLUTTER_INCREMENT)
-            $patch = $patch.Replace("%BPDESK_INFO_URL%", $env:BPDESK_INFO_URL)
-            $patch = $patch.Replace("%BPDESK_DOWNLOAD_URL_MSI%", $env:BPDESK_DOWNLOAD_URL_MSI)
-            $patch = $patch.Replace("%BPDESK_DOWNLOAD_URL_EXE%", $env:BPDESK_DOWNLOAD_URL_EXE)
-            Set-Content -Path "custom-auto-update.patch" -Value $patch -NoNewline -Encoding UTF8
+          $patch = Get-Content -Path "custom-auto-update.patch" -Raw -Encoding UTF8
+          $patch = $patch.Replace("%BPDESK_INFO_URL%", $env:BPDESK_INFO_URL)
+          $patch = $patch.Replace("%BPDESK_DOWNLOAD_URL_MSI%", $env:BPDESK_DOWNLOAD_URL_MSI)
+          $patch = $patch.Replace("%BPDESK_DOWNLOAD_URL_EXE%", $env:BPDESK_DOWNLOAD_URL_EXE)
+          Set-Content -Path "custom-auto-update.patch" -Value $patch -NoNewline -Encoding UTF8
             
-            git apply custom-auto-update.patch
+          git apply --ignore-whitespace custom-auto-update.patch
 
-            (Get-Content "Cargo.toml" -Raw) -replace '(?m)^version\s*=\s*".*?"', "version = `"$env:BPDESK_CUSTOM_VERSION_SEMVER`"" | Set-Content "Cargo.toml" -NoNewline
-            (Get-Content "flutter/pubspec.yaml" -Raw) -replace '(?m)^version:\s*.*', "version: '$env:BPDESK_CUSTOM_VERSION_SEMVER+$env:BPDESK_FLUTTER_INCREMENT'" | Set-Content "flutter/pubspec.yaml" -NoNewline
+          (Get-Content "Cargo.toml" -Raw -Encoding UTF8) -replace '(?m)^version\s*=\s*".*?"', "version = `"$env:BPDESK_CUSTOM_VERSION_SEMVER`"" | Set-Content "Cargo.toml" -NoNewline -Encoding UTF8
 
-            cargo update -p rustdesk --offline
+          $lock = Get-Content "Cargo.lock" -Raw -Encoding UTF8
+          $lock = [regex]::Replace($lock, '(?m)(\[\[package\]\]\r?\nname = "rustdesk"\r?\nversion = )".*?"', "`$1`"$env:BPDESK_CUSTOM_VERSION_SEMVER`"")
+          Set-Content "Cargo.lock" -Value $lock -NoNewline -Encoding UTF8
+
+          (Get-Content "flutter/pubspec.yaml" -Raw -Encoding UTF8) -replace '(?m)^version:\s*.*', "version: '$env:BPDESK_CUSTOM_VERSION_SEMVER+$env:BPDESK_FLUTTER_INCREMENT'" | Set-Content "flutter/pubspec.yaml" -NoNewline -Encoding UTF8
 
       - name: apply theme colors
         shell: pwsh
