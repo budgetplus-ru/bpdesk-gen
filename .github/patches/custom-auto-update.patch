@@ -160,7 +160,7 @@ index 533743928..dfdca0f40 100644
 -        let Some(file_path) = get_update_download_file_from_url(download_url) else {
 -            bail!("Failed to get the file path from the URL: {}", download_url);
 +
-+        let app_name = crate::get_app_name();
++        let app_name = crate::get_app_name().replace('.', "-");
 +
 +        let filename = match update_format {
 +            "msi" => format!("{}.msi", app_name),
