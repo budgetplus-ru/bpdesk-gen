@@ -458,6 +458,14 @@ jobs:
         with:
           version: ${{ env.LLVM_VERSION }}
 
+      - name: Install unzip
+        shell: pwsh
+        run: |
+          choco install unzip -y --no-progress
+          if ($LASTEXITCODE -ne 0) {
+            throw "Failed to install unzip"
+          }
+
       - name: Install flutter
         uses: subosito/flutter-action@v2.23.0
         with:
