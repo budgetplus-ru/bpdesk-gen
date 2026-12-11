@@ -192,16 +192,16 @@ jobs:
           sed -i '/name = "rustdesk"/ {n; s/version = ".*"/version = "${{ inputs.app_version }}"/}' ./Cargo.lock
           grep '^version = ' ./Cargo.toml
 
-      - name: Apply allow_custom_update patch
-        continue-on-error: true
-        if: ${{ env.update_public_key != '' }}
-        shell: bash
-        run: |
-          curl -sSL -o allow_custom_update.py https://raw.githubusercontent.com/bryangerlach/rdgen/refs/heads/master/.github/patches/allow_custom_update.py
-          python3 allow_custom_update.py \
-            --rustdesk-root . \
-            --update-url "${{ env.downloadLink}}/api/version/latest" \
-            --ed25519-public-key "${{ env.update_public_key }}"
+      # - name: Apply allow_custom_update patch
+      #   continue-on-error: true
+      #   if: ${{ env.update_public_key != '' }}
+      #   shell: bash
+      #   run: |
+      #     curl -sSL -o allow_custom_update.py https://raw.githubusercontent.com/bryangerlach/rdgen/refs/heads/master/.github/patches/allow_custom_update.py
+      #     python3 allow_custom_update.py \
+      #       --rustdesk-root . \
+      #       --update-url "${{ env.downloadLink}}/api/version/latest" \
+      #       --ed25519-public-key "${{ env.update_public_key }}"
 
       - name: Restore bridge files
         uses: actions/download-artifact@master
@@ -398,6 +398,8 @@ jobs:
 
             (Get-Content "Cargo.toml" -Raw) -replace '(?m)^version\s*=\s*".*?"', "version = `"$env:BPDESK_CUSTOM_VERSION_SEMVER`"" | Set-Content "Cargo.toml" -NoNewline
             (Get-Content "flutter/pubspec.yaml" -Raw) -replace '(?m)^version:\s*.*', "version: '$env:BPDESK_CUSTOM_VERSION_SEMVER+$env:BPDESK_FLUTTER_INCREMENT'" | Set-Content "flutter/pubspec.yaml" -NoNewline
+
+            cargo update -p rustdesk --offline
 
       - name: apply theme colors
         shell: pwsh
