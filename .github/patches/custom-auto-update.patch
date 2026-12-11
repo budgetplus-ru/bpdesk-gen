@@ -120,6 +120,19 @@ index 4e3405492..20b554303 100644
      if is_tls_type_cached && original_danger_accept_invalid_cert.is_some() {
          return client;
      }
+diff --git a/src/platform/mod.rs b/src/platform/mod.rs
+index f663dd4ea..0344cd229 100644
+--- a/src/platform/mod.rs
++++ b/src/platform/mod.rs
+@@ -49,7 +49,7 @@ fn validate_install_app_name(app_name: &str) -> ResultType<()> {
+     let valid_first =
+         first.is_ascii_alphanumeric() || first == b'_' || (cfg!(windows) && first == b'-');
+     if !valid_first
+-        || !bytes.all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
++        || !bytes.all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_' || byte == b'.')
+     {
+         let valid_prefix = if cfg!(windows) {
+             "a letter, number, underscore, or hyphen"
 diff --git a/src/updater.rs b/src/updater.rs
 index 533743928..dfdca0f40 100644
 --- a/src/updater.rs
@@ -160,7 +173,7 @@ index 533743928..dfdca0f40 100644
 -        let Some(file_path) = get_update_download_file_from_url(download_url) else {
 -            bail!("Failed to get the file path from the URL: {}", download_url);
 +
-+        let app_name = crate::get_app_name().replace('.', "-");
++        let app_name = crate::get_app_name();
 +
 +        let filename = match update_format {
 +            "msi" => format!("{}.msi", app_name),
