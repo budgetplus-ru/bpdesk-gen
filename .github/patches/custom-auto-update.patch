@@ -1,4 +1,4 @@
-﻿diff --git a/src/common.rs b/src/common.rs
+diff --git a/src/common.rs b/src/common.rs
 index b017dd118..4b5a3215b 100644
 --- a/src/common.rs
 +++ b/src/common.rs
@@ -206,10 +206,17 @@ index 533743928..dfdca0f40 100644
      }
      Ok(())
 diff --git a/src/updater/download.rs b/src/updater/download.rs
-index 0aaaadb6a..c9a300e93 100644
+index 0aaaadb6a..2d2dc1a02 100644
 --- a/src/updater/download.rs
 +++ b/src/updater/download.rs
-@@ -10,12 +10,38 @@ const UPDATE_FILE_CREATE_ATTEMPTS: usize = 16;
+@@ -1,5 +1,6 @@
+ use crate::hbbs_http::create_http_client_with_url_strict;
+ use hbb_common::{bail, log, ResultType};
++use hbb_common::anyhow::{anyhow, Context};
+ use std::{
+     io::{Read, Seek, Write},
+     path::{Path, PathBuf},
+@@ -10,12 +11,38 @@ const UPDATE_FILE_CREATE_ATTEMPTS: usize = 16;
  pub(super) fn ensure_verified_update_artifact(
      download_url: &str,
      file_path: &Path,
@@ -232,7 +239,7 @@ index 0aaaadb6a..c9a300e93 100644
 +        .get("content-length")
 +        .and_then(|v| v.to_str().ok())
 +        .and_then(|s| s.parse::<u64>().ok())
-+        .ok_or_else(|| anyhow::anyhow!("Missing or invalid Content-Length header"))?;
++        .ok_or_else(|| anyhow!("Missing or invalid Content-Length header"))?;
 +
 +    let expected_sha256 = response
 +        .headers()
@@ -240,7 +247,7 @@ index 0aaaadb6a..c9a300e93 100644
 +        .and_then(|v| v.to_str().ok())
 +        .map(|s| s.trim().to_lowercase())
 +        .filter(|s| s.len() == 64)
-+        .ok_or_else(|| anyhow::anyhow!("Missing or invalid X-File-Sha256 header"))?;
++        .ok_or_else(|| anyhow!("Missing or invalid X-File-Sha256 header"))?;
 +
 +    *crate::common::SOFTWARE_UPDATE_SHA256.lock().unwrap() = expected_sha256.clone();
 +
@@ -251,7 +258,7 @@ index 0aaaadb6a..c9a300e93 100644
                  Ok(()) => return Ok(()),
                  Err(e) => {
                      log::warn!("Removing cached update file with invalid SHA256: {}", e);
-@@ -32,20 +58,13 @@ pub(super) fn ensure_verified_update_artifact(
+@@ -32,20 +59,13 @@ pub(super) fn ensure_verified_update_artifact(
              remove_cached_update_artifact(file_path)?;
          }
      }
