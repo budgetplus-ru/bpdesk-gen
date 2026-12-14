@@ -12,7 +12,7 @@ index ec7ab980f..e5dab57ff 100644
            kCheckSoftwareUpdateFinish, kCheckSoftwareUpdateFinish,
            (Map<String, dynamic> evt) async {
 diff --git a/flutter/lib/desktop/pages/desktop_home_page.dart b/flutter/lib/desktop/pages/desktop_home_page.dart
-index 71e3edecc..0bff28833 100644
+index 71e3edecc..cb8b42a6a 100644
 --- a/flutter/lib/desktop/pages/desktop_home_page.dart
 +++ b/flutter/lib/desktop/pages/desktop_home_page.dart
 @@ -1,6 +1,7 @@
@@ -92,7 +92,7 @@ index 71e3edecc..0bff28833 100644
 +                  children: [
 +                    const TextSpan(
 +                      text:
-+                          'Новая версия установится автоматически в течение минуты с закрытием текущей программы. Если этого не произошло, можно скачать ',
++                          'Новая версия установится автоматически в течение нескольких минут с закрытием текущей программы. Если этого не произошло, можно скачать ',
 +                    ),
 +                    WidgetSpan(
 +                      alignment: PlaceholderAlignment.baseline,
