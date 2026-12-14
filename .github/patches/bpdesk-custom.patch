@@ -172,7 +172,7 @@ index 77d445fc1..5519b06be 100644
            context,
            'Check for software update on startup',
 diff --git a/src/common.rs b/src/common.rs
-index b017dd118..590b374f7 100644
+index b017dd118..0c5dd7c7e 100644
 --- a/src/common.rs
 +++ b/src/common.rs
 @@ -93,6 +93,8 @@ pub mod input {
@@ -184,7 +184,7 @@ index b017dd118..590b374f7 100644
      pub static ref DEVICE_ID: Arc<Mutex<String>> = Default::default();
      pub static ref DEVICE_NAME: Arc<Mutex<String>> = Default::default();
      static ref PUBLIC_IPV6_ADDR: Arc<Mutex<(Option<SocketAddr>, Option<Instant>)>> = Default::default();
-@@ -1067,13 +1069,17 @@ pub fn is_modifier(evt: &KeyEvent) -> bool {
+@@ -1067,13 +1069,19 @@ pub fn is_modifier(evt: &KeyEvent) -> bool {
  }
  
  pub fn check_software_update() {
@@ -195,17 +195,19 @@ index b017dd118..590b374f7 100644
      if config::option2bool(keys::OPTION_ENABLE_CHECK_UPDATE, &opt) {
          std::thread::spawn(move || allow_err!(do_check_software_update()));
      }
-+    std::thread::spawn(move || {
-+        std::thread::sleep(Duration::from_secs(3));
-+        loop {
-+            let _ = do_fetch_goose_facts();
-+            std::thread::sleep(Duration::from_secs(60 * 60 * 24));
-+        }
-+    });
++    if config::is_outgoing_only() {
++        std::thread::spawn(move || {
++            std::thread::sleep(Duration::from_secs(3));
++            loop {
++                let _ = do_fetch_goose_facts();
++                std::thread::sleep(Duration::from_secs(60 * 60 * 24));
++            }
++        });
++    }
  }
  
  pub(crate) fn release_id_from_update_url(update_url: &str) -> ResultType<String> {
-@@ -1157,27 +1163,77 @@ pub(crate) fn display_version_from_release_id(release_id: &str) -> ResultType<St
+@@ -1157,27 +1165,77 @@ pub(crate) fn display_version_from_release_id(release_id: &str) -> ResultType<St
  fn clear_software_update_url() {
      let mut update_url = SOFTWARE_UPDATE_URL.lock().unwrap();
      *update_url = String::new();
@@ -297,7 +299,7 @@ index b017dd118..590b374f7 100644
      }
      Ok(())
  }
-@@ -1186,22 +1242,22 @@ fn process_software_update_check_response(bytes: Bytes) -> ResultType<()> {
+@@ -1186,22 +1244,22 @@ fn process_software_update_check_response(bytes: Bytes) -> ResultType<()> {
  // Because the url is always `https://api.rustdesk.com/version/latest`.
  #[tokio::main(flavor = "current_thread")]
  pub async fn do_check_software_update() -> hbb_common::ResultType<()> {
@@ -326,7 +328,7 @@ index b017dd118..590b374f7 100644
                      Ok(resp) => Ok((tls_type, resp)),
                      Err(err) => Err(err.into()),
                  }
-@@ -1212,7 +1268,7 @@ pub async fn do_check_software_update() -> hbb_common::ResultType<()> {
+@@ -1212,7 +1270,7 @@ pub async fn do_check_software_update() -> hbb_common::ResultType<()> {
      };
      let response_bytes = match latest_release_response {
          Ok((used_tls_type, response)) => {
