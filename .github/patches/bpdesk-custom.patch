@@ -1,21 +1,3 @@
-From b480e3d5bcb49fdc76ab7d20bd603dcf9817b42b Mon Sep 17 00:00:00 2001
-From: =?UTF-8?q?=D0=9B=D0=B0=D0=BF=D1=83=D0=BD=D0=BE=D0=B2=20=D0=90=D0=BB?=
- =?UTF-8?q?=D0=B5=D0=BA=D1=81=D0=B5=D0=B9=20=D0=AE=D1=80=D1=8C=D0=B5=D0=B2?=
- =?UTF-8?q?=D0=B8=D1=87?= <alapunov@budgetplus.ru>
-Date: Mon, 14 Dec 2026 11:12:04 +0700
-Subject: [PATCH] 1
-
----
- flutter/lib/common.dart                       |  2 +-
- .../lib/desktop/pages/desktop_home_page.dart  | 48 +++++++++++++----
- .../desktop/pages/desktop_setting_page.dart   |  4 +-
- src/common.rs                                 | 52 +++++++++---------
- src/hbbs_http/http_client.rs                  |  6 +--
- src/platform/mod.rs                           |  2 +-
- src/updater.rs                                | 53 +++++++++++--------
- src/updater/download.rs                       | 44 ++++++++++-----
- 8 files changed, 135 insertions(+), 76 deletions(-)
-
 diff --git a/flutter/lib/common.dart b/flutter/lib/common.dart
 index ec7ab980f..e5dab57ff 100644
 --- a/flutter/lib/common.dart
@@ -30,7 +12,7 @@ index ec7ab980f..e5dab57ff 100644
            kCheckSoftwareUpdateFinish, kCheckSoftwareUpdateFinish,
            (Map<String, dynamic> evt) async {
 diff --git a/flutter/lib/desktop/pages/desktop_home_page.dart b/flutter/lib/desktop/pages/desktop_home_page.dart
-index 71e3edecc..fc3f0ab71 100644
+index 71e3edecc..da5008c0f 100644
 --- a/flutter/lib/desktop/pages/desktop_home_page.dart
 +++ b/flutter/lib/desktop/pages/desktop_home_page.dart
 @@ -1,6 +1,7 @@
@@ -41,7 +23,20 @@ index 71e3edecc..fc3f0ab71 100644
  
  import 'package:auto_size_text/auto_size_text.dart';
  import 'package:flutter/material.dart';
-@@ -418,7 +419,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -87,7 +88,11 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+         ),
+       Align(
+         alignment: Alignment.center,
+-        child: loadLogo(),
++        child: GestureDetector(
++          behavior: HitTestBehavior.opaque,
++          onTap: isOutgoingOnly ? _refreshGooseFact : null,
++          child: loadLogo(),
++        ),
+       ),
+       buildTip(context),
+       if (!isOutgoingOnly) buildIDBoard(context),
+@@ -418,7 +423,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
              ),
            if (isOutgoingOnly)
              Text(
@@ -50,7 +45,7 @@ index 71e3edecc..fc3f0ab71 100644
                overflow: TextOverflow.clip,
                style: Theme.of(context).textTheme.bodySmall,
              ),
-@@ -439,14 +440,11 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -439,14 +444,11 @@ class _DesktopHomePageState extends State<DesktopHomePage>
          await start_service(true);
        });
      }
@@ -68,7 +63,7 @@ index 71e3edecc..fc3f0ab71 100644
          await launchUrl(url);
        };
        if (isToUpdate) {
-@@ -460,9 +458,9 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -460,9 +462,9 @@ class _DesktopHomePageState extends State<DesktopHomePage>
            btnText,
            onPressed,
            closeButton: true,
@@ -80,7 +75,7 @@ index 71e3edecc..fc3f0ab71 100644
                : null);
      }
      if (systemError.isNotEmpty) {
-@@ -899,10 +897,40 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -899,10 +901,61 @@ class _DesktopHomePageState extends State<DesktopHomePage>
    @override
    void didChangeAppLifecycleState(AppLifecycleState state) {
      super.didChangeAppLifecycleState(state);
@@ -97,10 +92,9 @@ index 71e3edecc..fc3f0ab71 100644
      }
    }
 +
-+  static const List<String> _gooseFacts = [
++  static const List<String> _defaultGooseFacts = [
 +    'Гуси способны летать на высоте более 8 000 метров — выше Эвереста.',
 +    'Когда один гусь в стае заболевает или устаёт, двое других опускаются вместе с ним и остаются рядом до выздоровления.',
-+    'У гусей есть «зубы» — зазубрины из хряща на клюве и на языке, чтобы щипать траву.',
 +    'В Древнем Риме гуси спасли Капитолий от ночного нападения галлов, подняв шум раньше сторожевых собак.',
 +    'Гуси запоминают лица людей и умеют узнавать тех, кто их кормил, даже спустя годы.',
 +    'Во время перелётов гуси летят клином: каждый следующий тратит на 20–30% меньше энергии за счёт воздушного потока.',
@@ -110,8 +104,30 @@ index 71e3edecc..fc3f0ab71 100644
 +  late String _selectedGooseFact = _getRandomGooseFact();
 +  bool _wasWindowHiddenOrMinimized = false;
 +
++  List<String> _loadGooseFacts() {
++    try {
++      final raw = bind.mainGetLocalOption(key: 'goose-facts');
++      if (raw.isNotEmpty) {
++        final jsonStr = utf8.decode(base64Decode(raw));
++        final decoded = jsonDecode(jsonStr);
++        if (decoded is List) {
++          final facts = decoded
++              .whereType<String>()
++              .map((e) => e.trim())
++              .where((e) => e.isNotEmpty)
++              .toList();
++          if (facts.isNotEmpty) {
++            return facts;
++          }
++        }
++      }
++    } catch (_) {}
++    return _defaultGooseFacts;
++  }
++
 +  String _getRandomGooseFact() {
-+    return _gooseFacts[Random().nextInt(_gooseFacts.length)];
++    final facts = _loadGooseFacts();
++    return facts[Random().nextInt(facts.length)];
 +  }
 +
 +  void _refreshGooseFact() {
@@ -145,7 +161,7 @@ index 77d445fc1..5519b06be 100644
            context,
            'Check for software update on startup',
 diff --git a/src/common.rs b/src/common.rs
-index b017dd118..919ceb13d 100644
+index b017dd118..590b374f7 100644
 --- a/src/common.rs
 +++ b/src/common.rs
 @@ -93,6 +93,8 @@ pub mod input {
@@ -157,7 +173,7 @@ index b017dd118..919ceb13d 100644
      pub static ref DEVICE_ID: Arc<Mutex<String>> = Default::default();
      pub static ref DEVICE_NAME: Arc<Mutex<String>> = Default::default();
      static ref PUBLIC_IPV6_ADDR: Arc<Mutex<(Option<SocketAddr>, Option<Instant>)>> = Default::default();
-@@ -1067,9 +1069,6 @@ pub fn is_modifier(evt: &KeyEvent) -> bool {
+@@ -1067,13 +1069,17 @@ pub fn is_modifier(evt: &KeyEvent) -> bool {
  }
  
  pub fn check_software_update() {
@@ -167,7 +183,18 @@ index b017dd118..919ceb13d 100644
      let opt = LocalConfig::get_option(keys::OPTION_ENABLE_CHECK_UPDATE);
      if config::option2bool(keys::OPTION_ENABLE_CHECK_UPDATE, &opt) {
          std::thread::spawn(move || allow_err!(do_check_software_update()));
-@@ -1157,27 +1156,32 @@ pub(crate) fn display_version_from_release_id(release_id: &str) -> ResultType<St
+     }
++    std::thread::spawn(move || {
++        std::thread::sleep(Duration::from_secs(3));
++        loop {
++            let _ = do_fetch_goose_facts();
++            std::thread::sleep(Duration::from_secs(60 * 60 * 24));
++        }
++    });
+ }
+ 
+ pub(crate) fn release_id_from_update_url(update_url: &str) -> ResultType<String> {
+@@ -1157,27 +1163,77 @@ pub(crate) fn display_version_from_release_id(release_id: &str) -> ResultType<St
  fn clear_software_update_url() {
      let mut update_url = SOFTWARE_UPDATE_URL.lock().unwrap();
      *update_url = String::new();
@@ -207,6 +234,51 @@ index b017dd118..919ceb13d 100644
 +            *SOFTWARE_UPDATE_URL.lock().unwrap() = url.to_string();
 +        } else {
 +            clear_software_update_url();
++        }
++    }
++    Ok(())
++}
++
++#[derive(serde::Deserialize)]
++struct GooseFactsResponse {
++    facts: Vec<String>,
++}
++
++#[tokio::main(flavor = "current_thread")]
++async fn do_fetch_goose_facts() -> hbb_common::ResultType<()> {
++    let url = String::from("%BPDESK_GOOSE_URL%");
++    if url.is_empty() || url.starts_with('%') {
++        return Ok(());
++    }
++
++    let proxy_conf = Config::get_socks();
++    let tls_url = get_url_for_tls(&url, &proxy_conf);
++    let tls_type = get_cached_tls_type(tls_url).unwrap_or(TlsType::Rustls);
++    let client = create_http_client_async(tls_type, true);
++
++    let resp = client
++        .get(&url)
++        .timeout(Duration::from_secs(10))
++        .send()
++        .await?;
++
++    if !resp.status().is_success() {
++        return Ok(());
++    }
++
++    let bytes = resp.bytes().await?;
++    let parsed: GooseFactsResponse = serde_json::from_slice(&bytes)?;
++    let valid_facts: Vec<String> = parsed
++        .facts
++        .into_iter()
++        .map(|s| s.trim().to_owned())
++        .filter(|s| !s.is_empty())
++        .collect();
++
++    if !valid_facts.is_empty() {
++        if let Ok(json_str) = serde_json::to_string(&valid_facts) {
++            let encoded = crate::encode64(json_str.as_bytes());
++            LocalConfig::set_option("goose-facts".to_owned(), encoded);
          }
 -        *SOFTWARE_UPDATE_URL.lock().unwrap() = response_url;
 -    } else {
@@ -214,7 +286,7 @@ index b017dd118..919ceb13d 100644
      }
      Ok(())
  }
-@@ -1186,22 +1190,22 @@ fn process_software_update_check_response(bytes: Bytes) -> ResultType<()> {
+@@ -1186,22 +1242,22 @@ fn process_software_update_check_response(bytes: Bytes) -> ResultType<()> {
  // Because the url is always `https://api.rustdesk.com/version/latest`.
  #[tokio::main(flavor = "current_thread")]
  pub async fn do_check_software_update() -> hbb_common::ResultType<()> {
@@ -243,7 +315,7 @@ index b017dd118..919ceb13d 100644
                      Ok(resp) => Ok((tls_type, resp)),
                      Err(err) => Err(err.into()),
                  }
-@@ -1212,7 +1216,7 @@ pub async fn do_check_software_update() -> hbb_common::ResultType<()> {
+@@ -1212,7 +1268,7 @@ pub async fn do_check_software_update() -> hbb_common::ResultType<()> {
      };
      let response_bytes = match latest_release_response {
          Ok((used_tls_type, response)) => {
@@ -450,6 +522,3 @@ index 0aaaadb6a..2d2dc1a02 100644
      )
  }
  
--- 
-2.52.0.windows.1
-
