@@ -1,3 +1,149 @@
+From b480e3d5bcb49fdc76ab7d20bd603dcf9817b42b Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?=D0=9B=D0=B0=D0=BF=D1=83=D0=BD=D0=BE=D0=B2=20=D0=90=D0=BB?=
+ =?UTF-8?q?=D0=B5=D0=BA=D1=81=D0=B5=D0=B9=20=D0=AE=D1=80=D1=8C=D0=B5=D0=B2?=
+ =?UTF-8?q?=D0=B8=D1=87?= <alapunov@budgetplus.ru>
+Date: Mon, 14 Dec 2026 11:12:04 +0700
+Subject: [PATCH] 1
+
+---
+ flutter/lib/common.dart                       |  2 +-
+ .../lib/desktop/pages/desktop_home_page.dart  | 48 +++++++++++++----
+ .../desktop/pages/desktop_setting_page.dart   |  4 +-
+ src/common.rs                                 | 52 +++++++++---------
+ src/hbbs_http/http_client.rs                  |  6 +--
+ src/platform/mod.rs                           |  2 +-
+ src/updater.rs                                | 53 +++++++++++--------
+ src/updater/download.rs                       | 44 ++++++++++-----
+ 8 files changed, 135 insertions(+), 76 deletions(-)
+
+diff --git a/flutter/lib/common.dart b/flutter/lib/common.dart
+index ec7ab980f..e5dab57ff 100644
+--- a/flutter/lib/common.dart
++++ b/flutter/lib/common.dart
+@@ -4116,7 +4116,7 @@ void earlyAssert() {
+ 
+ void checkUpdate() {
+   if (!isWeb) {
+-    if (!bind.isCustomClient()) {
++    if (true) {
+       platformFFI.registerEventHandler(
+           kCheckSoftwareUpdateFinish, kCheckSoftwareUpdateFinish,
+           (Map<String, dynamic> evt) async {
+diff --git a/flutter/lib/desktop/pages/desktop_home_page.dart b/flutter/lib/desktop/pages/desktop_home_page.dart
+index 71e3edecc..fc3f0ab71 100644
+--- a/flutter/lib/desktop/pages/desktop_home_page.dart
++++ b/flutter/lib/desktop/pages/desktop_home_page.dart
+@@ -1,6 +1,7 @@
+ import 'dart:async';
+ import 'dart:io';
+ import 'dart:convert';
++import 'dart:math';
+ 
+ import 'package:auto_size_text/auto_size_text.dart';
+ import 'package:flutter/material.dart';
+@@ -418,7 +419,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+             ),
+           if (isOutgoingOnly)
+             Text(
+-              translate("outgoing_only_desk_tip"),
++              _selectedGooseFact,
+               overflow: TextOverflow.clip,
+               style: Theme.of(context).textTheme.bodySmall,
+             ),
+@@ -439,14 +440,11 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+         await start_service(true);
+       });
+     }
+-    if (!bind.isCustomClient() &&
+-        updateUrl.isNotEmpty &&
+-        !isCardClosed &&
+-        bind.mainUriPrefixSync().contains('rustdesk')) {
++    if (updateUrl.isNotEmpty && !isCardClosed) {
+       final isToUpdate = (isWindows || isMacOS) && bind.mainIsInstalled();
+-      String btnText = isToUpdate ? 'Update' : 'Download';
++      String btnText = isToUpdate ? 'Обновить' : 'Скачать';
+       GestureTapCallback onPressed = () async {
+-        final Uri url = Uri.parse('https://rustdesk.com/download');
++        final Uri url = Uri.parse('%BPDESK_LIST_URL%');
+         await launchUrl(url);
+       };
+       if (isToUpdate) {
+@@ -460,9 +458,9 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+           btnText,
+           onPressed,
+           closeButton: true,
+-          help: isToUpdate ? 'Changelog' : null,
++          help: isToUpdate ? 'Просмотр' : null,
+           link: isToUpdate
+-              ? 'https://github.com/rustdesk/rustdesk/releases/tag/${bind.mainGetNewVersion()}'
++              ? '%BPDESK_LIST_URL%'
+               : null);
+     }
+     if (systemError.isNotEmpty) {
+@@ -899,10 +897,40 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+   @override
+   void didChangeAppLifecycleState(AppLifecycleState state) {
+     super.didChangeAppLifecycleState(state);
+-    if (state == AppLifecycleState.resumed) {
++    if (state == AppLifecycleState.hidden ||
++        state == AppLifecycleState.paused) {
++      _wasWindowHiddenOrMinimized = true;
++    } else if (state == AppLifecycleState.resumed) {
+       shouldBeBlocked(_block, canBeBlocked);
++      if (_wasWindowHiddenOrMinimized) {
++        _wasWindowHiddenOrMinimized = false;
++        _refreshGooseFact();
++      }
+     }
+   }
++
++  static const List<String> _gooseFacts = [
++    'Гуси способны летать на высоте более 8 000 метров — выше Эвереста.',
++    'Когда один гусь в стае заболевает или устаёт, двое других опускаются вместе с ним и остаются рядом до выздоровления.',
++    'У гусей есть «зубы» — зазубрины из хряща на клюве и на языке, чтобы щипать траву.',
++    'В Древнем Риме гуси спасли Капитолий от ночного нападения галлов, подняв шум раньше сторожевых собак.',
++    'Гуси запоминают лица людей и умеют узнавать тех, кто их кормил, даже спустя годы.',
++    'Во время перелётов гуси летят клином: каждый следующий тратит на 20–30% меньше энергии за счёт воздушного потока.',
++    'Гуси умеют спать с одним открытым глазом и одним бодрствующим полушарием мозга.',
++  ];
++
++  late String _selectedGooseFact = _getRandomGooseFact();
++  bool _wasWindowHiddenOrMinimized = false;
++
++  String _getRandomGooseFact() {
++    return _gooseFacts[Random().nextInt(_gooseFacts.length)];
++  }
++
++  void _refreshGooseFact() {
++    setState(() {
++      _selectedGooseFact = _getRandomGooseFact();
++    });
++  }
+ }
+ 
+ void setPasswordDialog({VoidCallback? notEmptyCallback}) async {
+diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/desktop/pages/desktop_setting_page.dart
+index 77d445fc1..5519b06be 100644
+--- a/flutter/lib/desktop/pages/desktop_setting_page.dart
++++ b/flutter/lib/desktop/pages/desktop_setting_page.dart
+@@ -525,7 +525,7 @@ class _GeneralState extends State<_General> {
+     final incomingOnly = bind.isIncomingOnly();
+     final outgoingOnly = bind.isOutgoingOnly();
+     final showAutoUpdate = (isWindows && bind.mainIsInstalled()) ||
+-    (isMacOS && bind.mainIsInstalled() && bind.mainIsInstalledDaemon(prompt: false) && !bind.isCustomClient());
++    (isMacOS && bind.mainIsInstalled() && bind.mainIsInstalledDaemon(prompt: false));
+     final children = <Widget>[
+       if (!isWeb && isWindows && !incomingOnly)
+         _OptionCheckBox(
+@@ -601,7 +601,7 @@ class _GeneralState extends State<_General> {
+             ),
+           ),
+       ],
+-      if (!isWeb && !bind.isCustomClient())
++      if (!isWeb)
+         _OptionCheckBox(
+           context,
+           'Check for software update on startup',
 diff --git a/src/common.rs b/src/common.rs
 index b017dd118..919ceb13d 100644
 --- a/src/common.rs
@@ -304,3 +450,6 @@ index 0aaaadb6a..2d2dc1a02 100644
      )
  }
  
+-- 
+2.52.0.windows.1
+
