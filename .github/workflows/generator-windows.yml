@@ -183,6 +183,36 @@ jobs:
           repository: rustdesk/rustdesk
           submodules: recursive
 
+      - name: apply bpdesk custom patch
+        env:
+          BPDESK_CUSTOM_VERSION_SEMVER: ${{ vars.BPDESK_CUSTOM_VERSION_SEMVER }}
+          BPDESK_FLUTTER_INCREMENT: ${{ vars.BPDESK_FLUTTER_INCREMENT }}
+          BPDESK_INFO_URL: ${{ secrets.BPDESK_INFO_URL }}
+          BPDESK_LIST_URL: ${{ secrets.BPDESK_LIST_URL }}
+          BPDESK_DOWNLOAD_URL_MSI: ${{ secrets.BPDESK_DOWNLOAD_URL_MSI }}
+          BPDESK_DOWNLOAD_URL_EXE: ${{ secrets.BPDESK_DOWNLOAD_URL_EXE }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Invoke-WebRequest -Uri https://raw.githubusercontent.com/budgetplus-ru/bpdesk-gen/refs/heads/master/.github/patches/bpdesk-custom.patch -OutFile bpdesk-custom.patch
+
+          $patch = Get-Content -Path "bpdesk-custom.patch" -Raw -Encoding UTF8
+          $patch = $patch.Replace("%BPDESK_INFO_URL%", $env:BPDESK_INFO_URL)
+          $patch = $patch.Replace("%BPDESK_LIST_URL%", $env:BPDESK_LIST_URL)
+          $patch = $patch.Replace("%BPDESK_DOWNLOAD_URL_MSI%", $env:BPDESK_DOWNLOAD_URL_MSI)
+          $patch = $patch.Replace("%BPDESK_DOWNLOAD_URL_EXE%", $env:BPDESK_DOWNLOAD_URL_EXE)
+          Set-Content -Path "bpdesk-custom.patch" -Value $patch -NoNewline -Encoding UTF8
+            
+          git apply --ignore-whitespace bpdesk-custom.patch
+
+          (Get-Content "Cargo.toml" -Raw -Encoding UTF8) -replace '(?m)^version\s*=\s*".*?"', "version = `"$env:BPDESK_CUSTOM_VERSION_SEMVER`"" | Set-Content "Cargo.toml" -NoNewline -Encoding UTF8
+
+          $lock = Get-Content "Cargo.lock" -Raw -Encoding UTF8
+          $lock = [regex]::Replace($lock, '(?m)(\[\[package\]\]\r?\nname = "rustdesk"\r?\nversion = )".*?"', "`$1`"$env:BPDESK_CUSTOM_VERSION_SEMVER`"")
+          Set-Content "Cargo.lock" -Value $lock -NoNewline -Encoding UTF8
+
+          (Get-Content "flutter/pubspec.yaml" -Raw -Encoding UTF8) -replace '(?m)^version:\s*.*', "version: '$env:BPDESK_CUSTOM_VERSION_SEMVER+$env:BPDESK_FLUTTER_INCREMENT'" | Set-Content "flutter/pubspec.yaml" -NoNewline -Encoding UTF8
+
       - name: Set custom app version
         continue-on-error: true
         if: ${{ inputs.app_version != '' }}
@@ -369,36 +399,6 @@ jobs:
             # Remove Setup Server Tip
             Invoke-WebRequest -Uri https://raw.githubusercontent.com/bryangerlach/rdgen/refs/heads/master/.github/patches/removeSetupServerTip.diff -OutFile removeSetupServerTip.diff
             git apply removeSetupServerTip.diff
-
-      - name: apply bpdesk custom patch
-        env:
-          BPDESK_CUSTOM_VERSION_SEMVER: ${{ vars.BPDESK_CUSTOM_VERSION_SEMVER }}
-          BPDESK_FLUTTER_INCREMENT: ${{ vars.BPDESK_FLUTTER_INCREMENT }}
-          BPDESK_INFO_URL: ${{ secrets.BPDESK_INFO_URL }}
-          BPDESK_LIST_URL: ${{ secrets.BPDESK_LIST_URL }}
-          BPDESK_DOWNLOAD_URL_MSI: ${{ secrets.BPDESK_DOWNLOAD_URL_MSI }}
-          BPDESK_DOWNLOAD_URL_EXE: ${{ secrets.BPDESK_DOWNLOAD_URL_EXE }}
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          Invoke-WebRequest -Uri https://raw.githubusercontent.com/budgetplus-ru/bpdesk-gen/refs/heads/master/.github/patches/bpdesk-custom.patch -OutFile bpdesk-custom.patch
-
-          $patch = Get-Content -Path "bpdesk-custom.patch" -Raw -Encoding UTF8
-          $patch = $patch.Replace("%BPDESK_INFO_URL%", $env:BPDESK_INFO_URL)
-          $patch = $patch.Replace("%BPDESK_LIST_URL%", $env:BPDESK_LIST_URL)
-          $patch = $patch.Replace("%BPDESK_DOWNLOAD_URL_MSI%", $env:BPDESK_DOWNLOAD_URL_MSI)
-          $patch = $patch.Replace("%BPDESK_DOWNLOAD_URL_EXE%", $env:BPDESK_DOWNLOAD_URL_EXE)
-          Set-Content -Path "bpdesk-custom.patch" -Value $patch -NoNewline -Encoding UTF8
-            
-          git apply --ignore-whitespace bpdesk-custom.patch
-
-          (Get-Content "Cargo.toml" -Raw -Encoding UTF8) -replace '(?m)^version\s*=\s*".*?"', "version = `"$env:BPDESK_CUSTOM_VERSION_SEMVER`"" | Set-Content "Cargo.toml" -NoNewline -Encoding UTF8
-
-          $lock = Get-Content "Cargo.lock" -Raw -Encoding UTF8
-          $lock = [regex]::Replace($lock, '(?m)(\[\[package\]\]\r?\nname = "rustdesk"\r?\nversion = )".*?"', "`$1`"$env:BPDESK_CUSTOM_VERSION_SEMVER`"")
-          Set-Content "Cargo.lock" -Value $lock -NoNewline -Encoding UTF8
-
-          (Get-Content "flutter/pubspec.yaml" -Raw -Encoding UTF8) -replace '(?m)^version:\s*.*', "version: '$env:BPDESK_CUSTOM_VERSION_SEMVER+$env:BPDESK_FLUTTER_INCREMENT'" | Set-Content "flutter/pubspec.yaml" -NoNewline -Encoding UTF8
 
       - name: apply theme colors
         shell: pwsh
