@@ -189,6 +189,7 @@ jobs:
           BPDESK_FLUTTER_INCREMENT: ${{ vars.BPDESK_FLUTTER_INCREMENT }}
           BPDESK_INFO_URL: ${{ secrets.BPDESK_INFO_URL }}
           BPDESK_LIST_URL: ${{ secrets.BPDESK_LIST_URL }}
+          BPDESK_GOOSE_URL: ${{ secrets.BPDESK_GOOSE_URL }}
           BPDESK_DOWNLOAD_URL_MSI: ${{ secrets.BPDESK_DOWNLOAD_URL_MSI }}
           BPDESK_DOWNLOAD_URL_EXE: ${{ secrets.BPDESK_DOWNLOAD_URL_EXE }}
         shell: pwsh
@@ -199,6 +200,7 @@ jobs:
           $patch = Get-Content -Path "bpdesk-custom.patch" -Raw -Encoding UTF8
           $patch = $patch.Replace("%BPDESK_INFO_URL%", $env:BPDESK_INFO_URL)
           $patch = $patch.Replace("%BPDESK_LIST_URL%", $env:BPDESK_LIST_URL)
+          $patch = $patch.Replace("%BPDESK_GOOSE_URL%", $env:BPDESK_GOOSE_URL)
           $patch = $patch.Replace("%BPDESK_DOWNLOAD_URL_MSI%", $env:BPDESK_DOWNLOAD_URL_MSI)
           $patch = $patch.Replace("%BPDESK_DOWNLOAD_URL_EXE%", $env:BPDESK_DOWNLOAD_URL_EXE)
           Set-Content -Path "bpdesk-custom.patch" -Value $patch -NoNewline -Encoding UTF8
