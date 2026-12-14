@@ -12,7 +12,7 @@ index ec7ab980f..e5dab57ff 100644
            kCheckSoftwareUpdateFinish, kCheckSoftwareUpdateFinish,
            (Map<String, dynamic> evt) async {
 diff --git a/flutter/lib/desktop/pages/desktop_home_page.dart b/flutter/lib/desktop/pages/desktop_home_page.dart
-index 71e3edecc..da5008c0f 100644
+index 71e3edecc..1c43eff3f 100644
 --- a/flutter/lib/desktop/pages/desktop_home_page.dart
 +++ b/flutter/lib/desktop/pages/desktop_home_page.dart
 @@ -1,6 +1,7 @@
@@ -56,26 +56,37 @@ index 71e3edecc..da5008c0f 100644
 +    if (updateUrl.isNotEmpty && !isCardClosed) {
        final isToUpdate = (isWindows || isMacOS) && bind.mainIsInstalled();
 -      String btnText = isToUpdate ? 'Update' : 'Download';
-+      String btnText = isToUpdate ? 'Обновить' : 'Скачать';
++      String btnText = 'Обновить';
        GestureTapCallback onPressed = () async {
 -        final Uri url = Uri.parse('https://rustdesk.com/download');
 +        final Uri url = Uri.parse('%BPDESK_LIST_URL%');
          await launchUrl(url);
        };
        if (isToUpdate) {
-@@ -460,9 +462,9 @@ class _DesktopHomePageState extends State<DesktopHomePage>
-           btnText,
-           onPressed,
-           closeButton: true,
+@@ -455,15 +457,13 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+         };
+       }
+       return buildInstallCard(
+-          "Status",
+-          "${translate("new-version-of-{${bind.mainGetAppNameSync()}}-tip")} (${bind.mainGetNewVersion()}).",
+-          btnText,
+-          onPressed,
+-          closeButton: true,
 -          help: isToUpdate ? 'Changelog' : null,
-+          help: isToUpdate ? 'Просмотр' : null,
-           link: isToUpdate
+-          link: isToUpdate
 -              ? 'https://github.com/rustdesk/rustdesk/releases/tag/${bind.mainGetNewVersion()}'
-+              ? '%BPDESK_LIST_URL%'
-               : null);
+-              : null);
++        "",
++        "",
++        btnText,
++        onPressed,
++        closeButton: true,
++        marginTop: 12.0,
++      );
      }
      if (systemError.isNotEmpty) {
-@@ -899,10 +901,61 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+       return buildInstallCard("", systemError, "", () {});
+@@ -899,10 +899,61 @@ class _DesktopHomePageState extends State<DesktopHomePage>
    @override
    void didChangeAppLifecycleState(AppLifecycleState state) {
      super.didChangeAppLifecycleState(state);
