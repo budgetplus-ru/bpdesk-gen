@@ -12,7 +12,7 @@ index ec7ab980f..e5dab57ff 100644
            kCheckSoftwareUpdateFinish, kCheckSoftwareUpdateFinish,
            (Map<String, dynamic> evt) async {
 diff --git a/flutter/lib/desktop/pages/desktop_home_page.dart b/flutter/lib/desktop/pages/desktop_home_page.dart
-index 71e3edecc..1c43eff3f 100644
+index 71e3edecc..0bff28833 100644
 --- a/flutter/lib/desktop/pages/desktop_home_page.dart
 +++ b/flutter/lib/desktop/pages/desktop_home_page.dart
 @@ -1,6 +1,7 @@
@@ -45,7 +45,7 @@ index 71e3edecc..1c43eff3f 100644
                overflow: TextOverflow.clip,
                style: Theme.of(context).textTheme.bodySmall,
              ),
-@@ -439,14 +444,11 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -439,31 +444,85 @@ class _DesktopHomePageState extends State<DesktopHomePage>
          await start_service(true);
        });
      }
@@ -53,19 +53,85 @@ index 71e3edecc..1c43eff3f 100644
 -        updateUrl.isNotEmpty &&
 -        !isCardClosed &&
 -        bind.mainUriPrefixSync().contains('rustdesk')) {
-+    if (updateUrl.isNotEmpty && !isCardClosed) {
-       final isToUpdate = (isWindows || isMacOS) && bind.mainIsInstalled();
+-      final isToUpdate = (isWindows || isMacOS) && bind.mainIsInstalled();
 -      String btnText = isToUpdate ? 'Update' : 'Download';
-+      String btnText = 'Обновить';
-       GestureTapCallback onPressed = () async {
+-      GestureTapCallback onPressed = () async {
 -        final Uri url = Uri.parse('https://rustdesk.com/download');
-+        final Uri url = Uri.parse('%BPDESK_LIST_URL%');
-         await launchUrl(url);
-       };
-       if (isToUpdate) {
-@@ -455,15 +457,13 @@ class _DesktopHomePageState extends State<DesktopHomePage>
-         };
+-        await launchUrl(url);
+-      };
+-      if (isToUpdate) {
+-        onPressed = () {
+-          handleUpdate(updateUrl);
+-        };
++    if (updateUrl.isNotEmpty && !isCardClosed) {
++      if (bind.mainIsInstalled()) {
++        return Container(
++          margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
++          padding: const EdgeInsets.fromLTRB(12, 10, 28, 10),
++          decoration: BoxDecoration(
++            borderRadius: BorderRadius.circular(8),
++            gradient: const LinearGradient(
++              begin: Alignment.centerLeft,
++              end: Alignment.centerRight,
++              colors: [
++                Color.fromARGB(255, 226, 66, 188),
++                Color.fromARGB(255, 244, 114, 124),
++              ],
++            ),
++          ),
++          child: Stack(
++            clipBehavior: Clip.none,
++            children: [
++              Text.rich(
++                TextSpan(
++                  style: const TextStyle(
++                    color: Colors.white,
++                    fontSize: 12,
++                    height: 1.35,
++                  ),
++                  children: [
++                    const TextSpan(
++                      text:
++                          'Новая версия установится автоматически в течение минуты с закрытием текущей программы. Если этого не произошло, можно скачать ',
++                    ),
++                    WidgetSpan(
++                      alignment: PlaceholderAlignment.baseline,
++                      baseline: TextBaseline.alphabetic,
++                      child: InkWell(
++                        onTap: () async {
++                          await launchUrl(Uri.parse('%BPDESK_LIST_URL%'));
++                        },
++                        child: const Text(
++                          'вручную',
++                          style: TextStyle(
++                            color: Colors.white,
++                            fontSize: 12,
++                            fontWeight: FontWeight.bold,
++                            decoration: TextDecoration.underline,
++                            decorationColor: Colors.white,
++                          ),
++                        ),
++                      ),
++                    ),
++                    const TextSpan(text: '.'),
++                  ],
++                ),
++              ),
++              Positioned(
++                top: -8,
++                right: -24,
++                child: IconButton(
++                  padding: EdgeInsets.zero,
++                  constraints: const BoxConstraints(),
++                  icon: const Icon(Icons.close, color: Colors.white, size: 16),
++                  onPressed: () => setState(() => isCardClosed = true),
++                ),
++              ),
++            ],
++          ),
++        );
        }
++
        return buildInstallCard(
 -          "Status",
 -          "${translate("new-version-of-{${bind.mainGetAppNameSync()}}-tip")} (${bind.mainGetNewVersion()}).",
@@ -78,15 +144,17 @@ index 71e3edecc..1c43eff3f 100644
 -              : null);
 +        "",
 +        "",
-+        btnText,
-+        onPressed,
++        "Обновить",
++        () async {
++          await launchUrl(Uri.parse('%BPDESK_LIST_URL%'));
++        },
 +        closeButton: true,
 +        marginTop: 12.0,
 +      );
      }
      if (systemError.isNotEmpty) {
        return buildInstallCard("", systemError, "", () {});
-@@ -899,10 +899,61 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -899,10 +958,61 @@ class _DesktopHomePageState extends State<DesktopHomePage>
    @override
    void didChangeAppLifecycleState(AppLifecycleState state) {
      super.didChangeAppLifecycleState(state);
