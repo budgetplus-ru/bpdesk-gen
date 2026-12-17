@@ -168,25 +168,15 @@ jobs:
           repository: rustdesk/rustdesk
           submodules: recursive
 
-      - name: Set custom app version
-        continue-on-error: true
-        if: ${{ inputs.app_version != '' }}
+      - name: apply bpdesk custom version
+        env:
+          BPDESK_CUSTOM_VERSION_SEMVER: ${{ vars.BPDESK_CUSTOM_VERSION_SEMVER }}
+          BPDESK_FLUTTER_INCREMENT: ${{ vars.BPDESK_FLUTTER_INCREMENT }}
         shell: bash
         run: |
-          sed -i -e 's|^version = ".*"|version = "${{ inputs.app_version }}"|' ./Cargo.toml
-          sed -i '/name = "rustdesk"/ {n; s/version = ".*"/version = "${{ inputs.app_version }}"/}' ./Cargo.lock
-          grep '^version = ' ./Cargo.toml
-
-      - name: Apply allow_custom_update patch
-        continue-on-error: true
-        if: ${{ env.update_public_key != '' }}
-        shell: bash
-        run: |
-          curl -sSL -o allow_custom_update.py https://raw.githubusercontent.com/bryangerlach/rdgen/refs/heads/master/.github/patches/allow_custom_update.py
-          python3 allow_custom_update.py \
-            --rustdesk-root . \
-            --update-url "${{ env.downloadLink}}/api/version/latest" \
-            --ed25519-public-key "${{ env.update_public_key }}"
+          sed -i -e "s|^version = \".*\"|version = \"$BPDESK_CUSTOM_VERSION_SEMVER\"|" ./Cargo.toml
+          sed -i "/name = \"rustdesk\"/ {n; s/version = \".*\"/version = \"$BPDESK_CUSTOM_VERSION_SEMVER\"/}" ./Cargo.lock
+          sed -i -e "s|^version:.*|version: '$BPDESK_CUSTOM_VERSION_SEMVER+$BPDESK_FLUTTER_INCREMENT'|" ./flutter/pubspec.yaml
 
       - name: Install ImageMagick on Windows
         run: |
@@ -346,57 +336,6 @@ jobs:
         with:
           prefix-key: ${{ matrix.job.os }}-sciter
 
-      - name: Restore vcpkg installed cache
-        uses: actions/cache@v6
-        with:
-          path: C:\vcpkg\installed
-          key: vcpkg-windows-${{ env.VCPKG_COMMIT_ID }}-${{ matrix.job.vcpkg-triplet }}
-          restore-keys: |
-            vcpkg-windows-${{ env.VCPKG_COMMIT_ID }}-
-
-      - name: Setup vcpkg
-        uses: lukka/run-vcpkg@v11
-        with:
-          vcpkgDirectory: C:\vcpkg
-          vcpkgGitCommitId: ${{ env.VCPKG_COMMIT_ID }}
-          doNotCache: false
-
-      - name: Install vcpkg dependencies
-        env:
-          VCPKG_DEFAULT_HOST_TRIPLET: ${{ matrix.job.vcpkg-triplet }}
-        run: |
-          for attempt in 1 2 3; do
-            echo "vcpkg install attempt $attempt/3"
-            if $VCPKG_ROOT/vcpkg \
-              install \
-              --triplet ${{ matrix.job.vcpkg-triplet }} \
-              --x-install-root="$VCPKG_ROOT/installed"; then
-              break
-            fi
-            echo "vcpkg install failed (attempt $attempt/3)"
-            if [ "$attempt" -lt 3 ]; then
-              sleep 15
-            else
-              find "${VCPKG_ROOT}/" -name "*.log" | while read -r _1; do
-                echo "$_1:"
-                echo "======"
-                cat "$_1"
-                echo "======"
-                echo ""
-              done
-              exit 1
-            fi
-          done
-          head -n 100 "${VCPKG_ROOT}/buildtrees/ffmpeg/build-${{ matrix.job.vcpkg-triplet }}-rel-out.log" || true
-        shell: bash
-
-      - name: Save vcpkg installed cache
-        uses: actions/cache/save@v6
-        continue-on-error: true
-        with:
-          path: C:\vcpkg\installed
-          key: vcpkg-windows-${{ env.VCPKG_COMMIT_ID }}-${{ matrix.job.vcpkg-triplet }}
-
       - name: icon stuff
         if: ${{ env.iconlink_url != 'false' }}
         continue-on-error: true
@@ -474,6 +413,57 @@ jobs:
         run: | 
           sed -i -e 's|{software_update_url ? <UpdateMe /> : ""}||' ./src/ui/index.tis
           #sed -i '/let (request, url) =/,/Ok(())/{/Ok(())/!d}' ./src/common.rs
+
+      - name: Restore vcpkg installed cache
+        uses: actions/cache@v6
+        with:
+          path: C:\vcpkg\installed
+          key: vcpkg-windows-${{ env.VCPKG_COMMIT_ID }}-${{ matrix.job.vcpkg-triplet }}
+          restore-keys: |
+            vcpkg-windows-${{ env.VCPKG_COMMIT_ID }}-
+
+      - name: Setup vcpkg
+        uses: lukka/run-vcpkg@v11
+        with:
+          vcpkgDirectory: C:\vcpkg
+          vcpkgGitCommitId: ${{ env.VCPKG_COMMIT_ID }}
+          doNotCache: false
+
+      - name: Install vcpkg dependencies
+        env:
+          VCPKG_DEFAULT_HOST_TRIPLET: ${{ matrix.job.vcpkg-triplet }}
+        run: |
+          for attempt in 1 2 3; do
+            echo "vcpkg install attempt $attempt/3"
+            if $VCPKG_ROOT/vcpkg \
+              install \
+              --triplet ${{ matrix.job.vcpkg-triplet }} \
+              --x-install-root="$VCPKG_ROOT/installed"; then
+              break
+            fi
+            echo "vcpkg install failed (attempt $attempt/3)"
+            if [ "$attempt" -lt 3 ]; then
+              sleep 15
+            else
+              find "${VCPKG_ROOT}/" -name "*.log" | while read -r _1; do
+                echo "$_1:"
+                echo "======"
+                cat "$_1"
+                echo "======"
+                echo ""
+              done
+              exit 1
+            fi
+          done
+          head -n 100 "${VCPKG_ROOT}/buildtrees/ffmpeg/build-${{ matrix.job.vcpkg-triplet }}-rel-out.log" || true
+        shell: bash
+
+      - name: Save vcpkg installed cache
+        uses: actions/cache/save@v6
+        continue-on-error: true
+        with:
+          path: C:\vcpkg\installed
+          key: vcpkg-windows-${{ env.VCPKG_COMMIT_ID }}-${{ matrix.job.vcpkg-triplet }}
 
       - name: Build rustdesk
         id: build
